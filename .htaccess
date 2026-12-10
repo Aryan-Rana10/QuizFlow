@@ -2,7 +2,7 @@
 Options -Indexes
 
 # Block direct HTTP access to sensitive files
-<FilesMatch "^(\.env(\..*)?|database\.sql|README\.md|composer\.(json|lock))$">
+<FilesMatch "^(\.env(\..*)?|database\.sql|README\.md|composer\.(json|lock)|vercel\.json|\.vercelignore)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -12,10 +12,10 @@ Options -Indexes
     </IfModule>
 </FilesMatch>
 
-# Block direct HTTP access to internal config, include, and docs folders
+# Block direct HTTP access to internal config, include, docs, and serverless api folders
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(config|includes|docs)/ - [F,L]
+    RewriteRule ^(config|includes|docs|api)/ - [F,L]
 </IfModule>
 
 # Security headers
