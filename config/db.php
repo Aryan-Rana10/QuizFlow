@@ -72,6 +72,13 @@ if (!defined('DB_USER')) define('DB_USER', (string)qf_env('DB_USER', 'root'));
 if (!defined('DB_PASS')) define('DB_PASS', (string)qf_env('DB_PASS', ''));
 if (!defined('DB_NAME')) define('DB_NAME', (string)qf_env('DB_NAME', 'quizflow_db'));
 if (!defined('DB_PORT')) define('DB_PORT', (int)qf_env('DB_PORT', 3306));
+if (!defined('DB_SSL'))  define('DB_SSL', qf_env_bool('DB_SSL', false));
+if (!defined('DB_SSL_CA')) define('DB_SSL_CA', (string)qf_env('DB_SSL_CA', ''));
+if (!defined('SESSION_DRIVER')) define('SESSION_DRIVER', strtolower((string)qf_env('SESSION_DRIVER', 'auto')));
+
+function qf_is_serverless() {
+    return (string)qf_env('VERCEL', '') !== '' || (string)qf_env('NOW_REGION', '') !== '';
+}
 
 ini_set('display_errors', APP_DEBUG ? '1' : '0');
 ini_set('log_errors', '1');
@@ -86,6 +93,24 @@ function get_db_connection() {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
         ];
+
+        if (DB_SSL || DB_SSL_CA !== '') {
+            if (DB_SSL_CA !== '') {
+                $caPath = DB_SSL_CA;
+                if (strpos($caPath, 'BEGIN CERTIFICATE') !== false) {
+                    $tmpCa = sys_get_temp_dir() . '/quizflow_db_ca.pem';
+                    if (!is_readable($tmpCa) || file_get_contents($tmpCa) !== $caPath) {
+                        @file_put_contents($tmpCa, $caPath);
+                    }
+                    $caPath = $tmpCa;
+                }
+                if (is_readable($caPath) && defined('PDO::MYSQL_ATTR_SSL_CA')) {
+                    $options[PDO::MYSQL_ATTR_SSL_CA] = $caPath;
+                }
+            } elseif (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+                $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+            }
+        }
 
         try {
             $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);

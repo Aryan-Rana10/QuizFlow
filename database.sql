@@ -8,6 +8,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `exam_sessions`;
+DROP TABLE IF EXISTS `php_sessions`;
 DROP TABLE IF EXISTS `attempt_answers`;
 DROP TABLE IF EXISTS `quiz_attempts`;
 DROP TABLE IF EXISTS `questions`;
@@ -114,6 +115,14 @@ CREATE TABLE `announcements` (
   `target_role` ENUM('all', 'teacher', 'student') NOT NULL DEFAULT 'all',
   `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. PHP Sessions Table (Used automatically on Vercel / serverless deployments)
+CREATE TABLE `php_sessions` (
+  `id` VARCHAR(128) NOT NULL PRIMARY KEY,
+  `data` MEDIUMTEXT NOT NULL,
+  `last_accessed` INT UNSIGNED NOT NULL,
+  INDEX `idx_php_sessions_accessed` (`last_accessed`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================================

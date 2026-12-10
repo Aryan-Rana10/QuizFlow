@@ -6,12 +6,90 @@
 require_once __DIR__ . '/db.php';
 
 /**
+ * Database-backed PHP session handler for serverless/stateless hosting (e.g., Vercel)
+ */
+class DbSessionHandler implements SessionHandlerInterface {
+    #[\ReturnTypeWillChange]
+    public function open($path, $name) {
+        return true;
+    }
+
+    #[\ReturnTypeWillChange]
+    public function close() {
+        return true;
+    }
+
+    #[\ReturnTypeWillChange]
+    public function read($id) {
+        try {
+            $pdo = get_db_connection();
+            $maxLife = max(60, (int)ini_get('session.gc_maxlifetime'));
+            $cutoff = time() - $maxLife;
+            $stmt = $pdo->prepare("SELECT `data` FROM `php_sessions` WHERE `id` = ? AND `last_accessed` >= ? LIMIT 1");
+            $stmt->execute([$id, $cutoff]);
+            $row = $stmt->fetch();
+            return $row ? (string)$row['data'] : '';
+        } catch (Throwable $e) {
+            error_log('Session read error: ' . $e->getMessage());
+            return '';
+        }
+    }
+
+    #[\ReturnTypeWillChange]
+    public function write($id, $data) {
+        try {
+            $pdo = get_db_connection();
+            $stmt = $pdo->prepare("
+                INSERT INTO `php_sessions` (`id`, `data`, `last_accessed`)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE `data` = VALUES(`data`), `last_accessed` = VALUES(`last_accessed`)
+            ");
+            return $stmt->execute([$id, $data, time()]);
+        } catch (Throwable $e) {
+            error_log('Session write error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    #[\ReturnTypeWillChange]
+    public function destroy($id) {
+        try {
+            $pdo = get_db_connection();
+            $stmt = $pdo->prepare("DELETE FROM `php_sessions` WHERE `id` = ?");
+            return $stmt->execute([$id]);
+        } catch (Throwable $e) {
+            error_log('Session destroy error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    #[\ReturnTypeWillChange]
+    public function gc($max_lifetime) {
+        try {
+            $pdo = get_db_connection();
+            $cutoff = time() - (int)$max_lifetime;
+            $stmt = $pdo->prepare("DELETE FROM `php_sessions` WHERE `last_accessed` < ?");
+            $stmt->execute([$cutoff]);
+            return $stmt->rowCount();
+        } catch (Throwable $e) {
+            error_log('Session gc error: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+
+/**
  * Start hardened PHP session
  */
 function init_secure_session() {
     if (session_status() === PHP_SESSION_NONE) {
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
+
+        $useDbSessions = (SESSION_DRIVER === 'database') || (SESSION_DRIVER === 'auto' && qf_is_serverless());
+        if ($useDbSessions) {
+            session_set_save_handler(new DbSessionHandler(), true);
+        }
 
         $httpsDetected = (
             (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||

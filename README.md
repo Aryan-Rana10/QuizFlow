@@ -67,6 +67,22 @@ QuizFlow is an institutional examination management system built with PHP (PDO),
 
 ---
 
+### Option B: Vercel (Free) + External Cloud MySQL (Aiven / TiDB Cloud)
+Vercel does not include a built-in MySQL database, and its serverless containers are stateless. QuizFlow is pre-configured for Vercel via `vercel.json`, `api/router.php`, MySQL-backed `php_sessions`, and `DB_SSL`:
+
+1. Create a free MySQL database on **Aiven**, **TiDB Cloud**, or another external MySQL provider and import `database.sql` into it.
+2. Push this repository to GitHub and import it in the **Vercel Dashboard**.
+3. In Vercel **Project Settings → Environment Variables**, add:
+   - `APP_ENV=production`
+   - `APP_DEBUG=false`
+   - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` (from your cloud MySQL provider)
+   - `DB_SSL=true` (and `DB_SSL_CA` if your provider requires a custom CA PEM)
+   - `SESSION_DRIVER=database` (auto-enabled on Vercel even if omitted)
+   - `SESSION_SECURE=true`
+4. Deploy — `api/router.php` serves only allowlisted portal pages and keeps `config/`, `includes/`, and internal files unreachable.
+
+---
+
 ## Local Development Setup (XAMPP)
 1. Place the folder inside `htdocs/` (e.g., `htdocs/aidev`).
 2. Start **Apache** and **MySQL** in XAMPP Control Panel.
@@ -80,8 +96,12 @@ QuizFlow is an institutional examination management system built with PHP (PDO),
 
 ```text
 quizflow/
-├── .env.example                   # Environment template (copy to .env on server)
-├── .htaccess                      # Apache/LiteSpeed protection for .env, SQL, config & includes
+├── .env.example                   # Environment template (Apache .env or Vercel Env Vars)
+├── .htaccess                      # Apache/LiteSpeed protection for .env, SQL, config, includes, docs
+├── .vercelignore                  # Excludes docs, SQL, and local files from Vercel bundles
+├── vercel.json                    # Vercel PHP 8 serverless routing & security headers
+├── api/
+│   └── router.php                 # Allowlisted serverless entrypoint for Vercel
 ├── config/
 │   ├── .htaccess                  # Deny direct web access to config/
 │   ├── db.php                     # .env loader, PDO MySQL connection & safe error screen
